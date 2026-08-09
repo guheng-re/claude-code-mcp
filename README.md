@@ -45,3 +45,18 @@ CLAUDE_COMMAND = "/custom/path/to/claude"
 ```
 
 Windows（微软操作系统）示例中的 Python（编程语言）入口可写为 `D:\\Python\\python.exe`，脚本路径使用双反斜杠；若不设置 `CLAUDE_COMMAND`，请保持 `npm` 可执行并完成上述全局安装。
+
+## 推理强度
+
+当前版本不会向 Claude Code（代码智能体）传入 `--effort`（推理强度参数），因此使用 Claude Code（代码智能体）当前默认值或恢复会话的既有设置。Claude Code（代码智能体）命令行工具支持 `low（低）`、`medium（中）`、`high（高）`、`xhigh（超高）` 和 `max（最高）` 五个请求档位。
+
+原始 JSON（数据格式）日志中的 `modelUsage`（模型用量）可以显示实际模型，但不会返回 `effort`（推理强度）。`run_claude` 的返回值也不含推理强度，因此当前版本不能确认模型实际采用的内部推理量。
+
+若未来为服务加入该配置，应将请求值以 `requested_reasoning_effort`（请求的推理强度）返回，例如：
+
+```toml
+[mcp_servers.claude_code.env]
+CLAUDE_EFFORT = "high"
+```
+
+这只能记录请求的档位；模型供应商通常不会公开实际内部推理词元。
