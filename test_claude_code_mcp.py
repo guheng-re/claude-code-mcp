@@ -18,6 +18,7 @@ class ClaudeServerTests(unittest.TestCase):
             patch.object(claude_code_mcp, "STATE_DIR", self.root / "state"),
             patch.object(claude_code_mcp, "SESSIONS_FILE", self.root / "state" / "sessions.json"),
             patch.object(claude_code_mcp, "LOG_DIR", self.root / "logs"),
+            patch.object(claude_code_mcp, "npm_global_command", return_value="claude.cmd"),
         ]
         for item in self.patches:
             item.start()

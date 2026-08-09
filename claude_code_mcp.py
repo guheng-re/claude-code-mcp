@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import uuid
 from pathlib import Path
@@ -11,7 +12,6 @@ ROOT = Path(__file__).resolve().parent
 STATE_DIR = ROOT / "claude_state"
 SESSIONS_FILE = STATE_DIR / "sessions.json"
 LOG_DIR = ROOT / "claude_logs"
-CLAUDE_COMMAND = r"C:\Users\TCLX\AppData\Roaming\npm\claude.cmd"
 FINAL_SCHEMA = json.dumps(
     {
         "type": "object",
@@ -32,6 +32,19 @@ mcp = FastMCP("claude_code")
 
 def normalized_cwd(cwd: str) -> str:
     return str(Path(cwd).resolve())
+
+
+def npm_global_command(command_name: str, environment_name: str) -> str:
+    configured_command = os.environ.get(environment_name)
+    if configured_command:
+        return configured_command
+    if os.name != "nt":
+        return command_name
+    npm_command = "npm.cmd"
+    npm_prefix = subprocess.check_output(
+        [npm_command, "prefix", "-g"], text=True, encoding="utf-8"
+    ).strip()
+    return str(Path(npm_prefix) / f"{command_name}.cmd")
 
 
 def load_sessions() -> dict[str, str]:
@@ -59,7 +72,7 @@ def save_session(cwd: str, session_id: str) -> None:
 
 def command_for(session_id: str, resumed: bool) -> list[str]:
     command = [
-        CLAUDE_COMMAND,
+        npm_global_command("claude", "CLAUDE_COMMAND"),
         "-p",
         "--output-format",
         "json",
