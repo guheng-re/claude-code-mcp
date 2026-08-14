@@ -18,37 +18,55 @@ class ClaudeServerTests(unittest.TestCase):
             patch.object(claude_code_mcp, "STATE_DIR", self.root / "state"),
             patch.object(claude_code_mcp, "SESSIONS_FILE", self.root / "state" / "sessions.json"),
             patch.object(claude_code_mcp, "LOG_DIR", self.root / "logs"),
-            patch.object(claude_code_mcp, "npm_global_command", return_value="claude.cmd"),
         ]
         for item in self.patches:
             item.start()
         self.commands: list[list[str]] = []
         self.working_directories: list[str] = []
+        self.inputs: list[bytes] = []
 
     def tearDown(self) -> None:
         for item in reversed(self.patches):
             item.stop()
         self.temporary_directory.cleanup()
 
-    def invoke(self, stdout: str, stderr: str = "", exit_code: int = 0, cwd: str = "project"):
+    def invoke(
+        self,
+        stdout: str,
+        stderr: str = "",
+        exit_code: int = 0,
+        cwd: str = "project",
+        prompt: str = "完成任务",
+    ):
         def run_process(command, stdout, stderr, **kwargs):
             self.commands.append(command)
             self.working_directories.append(kwargs["cwd"])
             stdout.write(stdout_content.encode())
             stderr.write(stderr_content.encode())
-            self.assertEqual(kwargs["input"], "完成任务".encode())
+            self.inputs.append(kwargs["input"])
             return SimpleNamespace(returncode=exit_code)
 
         stdout_content = stdout
         stderr_content = stderr
         with patch.object(claude_code_mcp.subprocess, "run", run_process):
-            return claude_code_mcp.run_claude("完成任务", str(self.root / cwd))
+            return claude_code_mcp.run_claude(prompt, str(self.root / cwd))
 
     def test_tool_exposes_only_prompt_and_cwd(self) -> None:
         self.assertEqual(list(inspect.signature(claude_code_mcp.run_claude).parameters), ["prompt", "cwd"])
         tools = claude_code_mcp.mcp._tool_manager.list_tools()
         self.assertEqual([tool.name for tool in tools], ["run_claude"])
         self.assertEqual(set(tools[0].parameters["properties"]), {"prompt", "cwd"})
+
+    def test_command_is_resolved_from_path_without_running_npm(self) -> None:
+        with (
+            patch.object(claude_code_mcp.shutil, "which", return_value=r"C:\\npm\\claude.cmd") as which,
+            patch.object(claude_code_mcp.subprocess, "check_output") as check_output,
+        ):
+            command = claude_code_mcp.command_from_path("claude", "CLAUDE_COMMAND")
+
+        self.assertEqual(command, r"C:\\npm\\claude.cmd")
+        which.assert_called_once_with("claude.cmd")
+        check_output.assert_not_called()
 
     def test_same_directory_resumes_saved_session(self) -> None:
         payload = json.dumps(
@@ -77,6 +95,24 @@ class ClaudeServerTests(unittest.TestCase):
         self.assertIn("--resume", self.commands[1])
         self.assertIn(session_id, self.commands[1])
         self.assertEqual(self.working_directories, [str(self.root / "project")] * 2)
+
+    def test_multiline_prompt_is_passed_to_standard_input(self) -> None:
+        payload = json.dumps(
+            {
+                "is_error": False,
+                "structured_output": {
+                    "summary": "完成",
+                    "changed_files": [],
+                    "tests": [],
+                    "blockers": [],
+                },
+            }
+        )
+        prompt = "只改一个点：\n修复多行提示传输。\n运行测试。"
+
+        self.invoke(payload, prompt=prompt)
+
+        self.assertEqual(self.inputs, [prompt.encode("utf-8")])
 
     def test_different_directories_use_different_sessions(self) -> None:
         payload = json.dumps(
