@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import uuid
 from pathlib import Path
@@ -34,17 +35,12 @@ def normalized_cwd(cwd: str) -> str:
     return str(Path(cwd).resolve())
 
 
-def npm_global_command(command_name: str, environment_name: str) -> str:
+def command_from_path(command_name: str, environment_name: str) -> str:
     configured_command = os.environ.get(environment_name)
     if configured_command:
         return configured_command
-    if os.name != "nt":
-        return command_name
-    npm_command = "npm.cmd"
-    npm_prefix = subprocess.check_output(
-        [npm_command, "prefix", "-g"], text=True, encoding="utf-8"
-    ).strip()
-    return str(Path(npm_prefix) / f"{command_name}.cmd")
+    command = f"{command_name}.cmd" if os.name == "nt" else command_name
+    return shutil.which(command) or command
 
 
 def load_sessions() -> dict[str, str]:
@@ -72,7 +68,7 @@ def save_session(cwd: str, session_id: str) -> None:
 
 def command_for(session_id: str, resumed: bool) -> list[str]:
     command = [
-        npm_global_command("claude", "CLAUDE_COMMAND"),
+        command_from_path("claude", "CLAUDE_COMMAND"),
         "-p",
         "--output-format",
         "json",

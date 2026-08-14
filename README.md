@@ -17,13 +17,15 @@ npm install -g @anthropic-ai/claude-code
 claude --version
 ```
 
-服务不会写死用户目录。Windows（微软操作系统）会运行 `npm prefix -g` 得到全局安装目录，并调用其中的 `claude.cmd`；macOS（苹果操作系统）与 Linux（开源操作系统）直接调用 `claude`。若命令行工具位于自定义位置，可通过 `CLAUDE_COMMAND` 环境变量指定可执行文件的完整路径。
+服务不会写死用户目录，也不会在任务执行时启动 NPM（包管理器）子进程。Windows（微软操作系统）通过 `PATH（环境变量搜索路径）` 查找 `claude.cmd`；macOS（苹果操作系统）与 Linux（开源操作系统）查找 `claude`。若命令行工具位于自定义位置，可通过 `CLAUDE_COMMAND` 环境变量指定可执行文件的完整路径。
 
 服务在每个工作目录首次成功执行后保存 Claude Code（克劳德代码代理）会话编号；同一工作目录的后续调用自动恢复该会话。会话映射保存在 `claude_state/sessions.json`，日志保存在 `claude_logs`。
 
 Claude Code（克劳德代码代理）会在上下文接近上限时自动压缩。若恢复的旧会话已无法压缩且触发上下文长度错误，服务会自动创建新会话、更新该工作目录映射，并仅重试当前任务一次；首次失败的日志路径会随结果一并返回。
 
 服务使用当前 Claude Code（代码智能体）的默认模型配置，并以 JSON（数据格式）返回 `summary`、`changed_files`、`tests` 与 `blockers`。在 Codex（代码智能体）全局配置中将入口设置为 `claude_code_mcp.py` 后，重启 Codex（代码智能体）。
+
+完整 `prompt`（提示词）通过 UTF-8（统一编码）标准输入传给 Claude Code（代码智能体），多行内容不会作为命令行参数被截断。
 
 ## Codex（代码智能体）配置
 
@@ -44,7 +46,7 @@ CLAUDE_AUTOCOMPACT_PCT_OVERRIDE = "70"
 CLAUDE_COMMAND = "/custom/path/to/claude"
 ```
 
-Windows（微软操作系统）示例中的 Python（编程语言）入口可写为 `D:\\Python\\python.exe`，脚本路径使用双反斜杠；若不设置 `CLAUDE_COMMAND`，请保持 `npm` 可执行并完成上述全局安装。
+Windows（微软操作系统）示例中的 Python（编程语言）入口可写为 `D:\\Python\\python.exe`，脚本路径使用双反斜杠；若不设置 `CLAUDE_COMMAND`，请将 `npm prefix -g` 输出的目录加入 `PATH（环境变量搜索路径）`，并完成上述全局安装。
 
 ## 推理强度
 
